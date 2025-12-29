@@ -1,0 +1,55 @@
+# --------------------
+# Python
+# --------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# --------------------
+# Virtual environments
+# --------------------
+flask-venv/
+.venv/
+venv/
+ENV/
+env/
+
+# --------------------
+# Environment / config files
+# --------------------
+.env
+.env.*
+exporter-config/.my.cnf
+
+# --------------------
+# Test / coverage
+# --------------------
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# --------------------
+# Build / packaging
+# --------------------
+build/
+dist/
+*.egg-info/
+
+# --------------------
+# Logs
+# --------------------
+*.log
+
+# --------------------
+# IDE / Editor
+# --------------------
+.vscode/
+.idea/
+
+# --------------------
+# OS files
+# --------------------
+.DS_Store
+Thumbs.db

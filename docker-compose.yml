@@ -1,0 +1,120 @@
+services:
+
+  db:
+    image: mysql:8.0                         # Use the official MySQL 8 image
+    container_name: mysql_db                 # Name the container for easier reference
+    ports:
+      - "3306:3306"                          # Expose MySQL default port to your host port
+    env_file:
+      - .env                                 # Load environment variables from external file
+    volumes:
+      - db-data:/var/lib/mysql               
+      - ./initdb:/docker-entrypoint-initdb.d
+    healthcheck:                             # Health check to ensure DB is ready before app starts
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s # Run above command every 10 seconds
+      timeout: 5s # If it doesn't resposne within 5 seconds, consider it as failed
+      retries: 5 # If request failed 5 times, consider the app as unhealthy
+    restart: unless-stopped                  # Restart automatically unless explicitly stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'                        # Limit to 0.5 CPU cores
+          memory: 512M                       # Limit to 512 MB RAM
+        reservations:
+          cpus: '0.25'                       # Reserve at least 0.25 CPU cores
+          memory: 256M                       # Reserve at least 256 MB RAM
+    logging:
+      driver: "json-file"                    # Default Docker logging driver
+      options:
+        max-size: "10m"                      # Limit each log file to 10MB
+        max-file: "3"                        # Keep at most 3 rotated log files
+    # labels:
+    #   com.project.service: "database"
+    #   com.project.environment: "development"
+    #   com.project.team: "sre"
+    #   maintainer: "reera@sre.training"
+
+  
+  mysqldb-exporter:
+    image: prom/mysqld-exporter:main
+    container_name: mysqldb-exporter
+    ports:
+      - "9104:9104"
+    env_file:
+      - .env  
+    # environment:
+    #   - DATA_SOURCE_NAME=${DATA_SOURCE_NAME}
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - "--config.my-cnf=/etc/.my.cnf"
+    volumes:
+      - ./exporter-config/.my.cnf:/etc/.my.cnf:ro
+    restart: unless-stopped                
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'                       
+          memory: 512M                 
+        reservations:
+          cpus: '0.25'                      
+          memory: 256M   
+
+  prom:
+    image: prom/prometheus:main
+    container_name: prom
+    ports:
+      - "9090:9090"
+    depends_on:
+      - mysqldb-exporter
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    restart: unless-stopped                
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'                       
+          memory: 512M                 
+        reservations:
+          cpus: '0.25'                      
+          memory: 256M       
+    
+
+  app:
+    build: .                                 # Build the Docker image from Dockerfile in current directory
+    container_name: flask_app
+    ports:
+      - "4535:3000"                          # Expose Flask app on host port 4535
+    depends_on:
+      db:
+        condition: service_healthy           # Wait for MySQL health check to pass
+    env_file:
+      - .env
+    environment:
+      - FLASK_ENV=development
+    volumes:
+      - .:/usr/src                              # Mount current directory to /app in the container
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    # logging:
+    #   driver: "json-file"
+    #   options:
+    #     max-size: "10m"
+    #     max-file: "3"
+    # labels:
+    #   com.project.service: "application"
+    #   com.project.environment: "development"
+    #   com.project.team: "sre"
+    #   maintainer: "reera@sre.training"
+
+volumes:
+  db-data:                                   # Declare persistent volume for MySQL
